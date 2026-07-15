@@ -7,17 +7,17 @@
 
 An AI-powered real-time microsleep detection dashboard built with Next.js and React. The system monitors driver alertness and provides live alerts, session analytics, and detection metrics to prevent fatigue-related accidents.
 
-## 🚀 Live Demo
+## Live Demo
 
 **[https://ai-powered-microsleep-detection-t1t.vercel.app/](https://ai-powered-microsleep-detection-t1t.vercel.app/)**
 
 ## Features
 
-- 🎥 Real-time video feed monitoring
-- 😴 Microsleep event detection & alerts
-- 📊 Session analytics and charts
-- ⚙️ Configurable detection sensitivity settings
-- 🌙 Dark mode support
+- Real-time video feed monitoring
+- Microsleep event detection & alerts
+- Session analytics and charts
+- Configurable detection sensitivity settings
+- Dark mode support
 
 ## Tech Stack
 
