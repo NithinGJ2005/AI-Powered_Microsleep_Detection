@@ -14,7 +14,7 @@ Any changes you make to your deployed app will be automatically pushed to this r
 
 Your project is live at:
 
-**[https://vercel.com/jayanthb777-6493s-projects/v0-microsleep-detection-dashboard](https://vercel.com/jayanthb777-6493s-projects/v0-microsleep-detection-dashboard)**
+**[https://ai-powered-microsleep-detection-t1t.vercel.app/](https://ai-powered-microsleep-detection-t1t.vercel.app/)**
 
 ## Build your app
 
