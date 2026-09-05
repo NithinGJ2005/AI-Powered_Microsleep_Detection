@@ -1,17 +1,21 @@
 'use client'
 
-import { AlertCircle, Eye, AlertTriangle, CheckCircle2, Camera, Loader2, VideoOff, ScanFace } from 'lucide-react'
+import { useState } from 'react'
+import { AlertCircle, Eye, AlertTriangle, CheckCircle2, Camera, Loader2, VideoOff, ScanFace, Layers } from 'lucide-react'
+import { DrowsinessMetrics } from '@/lib/types'
 
 interface LeftPanelProps {
   status: string
   alerts: Array<{ id: string; message: string; time: string }>
   videoRef: React.RefObject<HTMLVideoElement | null>
   canvasRef: React.RefObject<HTMLCanvasElement | null>
+  preprocessedCanvasRef?: React.RefObject<HTMLCanvasElement | null>
   cameraActive: boolean
   isModelLoading: boolean
   cameraError: string | null
   isFaceDetected: boolean
   isMeshLocked?: boolean
+  metrics?: DrowsinessMetrics
 }
 
 export default function LeftPanel({
@@ -19,18 +23,24 @@ export default function LeftPanel({
   alerts,
   videoRef,
   canvasRef,
+  preprocessedCanvasRef,
   cameraActive,
   isModelLoading,
   cameraError,
   isFaceDetected,
-  isMeshLocked = false
+  isMeshLocked = false,
+  metrics
 }: LeftPanelProps) {
+  const [showOpenCvFeed, setShowOpenCvFeed] = useState(false)
+
   const getStatusColor = () => {
     switch (status) {
       case 'awake':
         return 'bg-green-500/10 border-green-500/40 text-green-400'
       case 'drowsy':
         return 'bg-yellow-500/10 border-yellow-500/40 text-yellow-400'
+      case 'high-drowsiness':
+        return 'bg-orange-500/15 border-orange-500/50 text-orange-400'
       case 'microsleep':
         return 'bg-red-500/20 border-red-500/60 text-red-400 animate-pulse'
       case 'searching':
@@ -47,6 +57,8 @@ export default function LeftPanel({
         return <CheckCircle2 size={24} className="text-green-400" />
       case 'drowsy':
         return <AlertTriangle size={24} className="text-yellow-400" />
+      case 'high-drowsiness':
+        return <AlertTriangle size={24} className="text-orange-400" />
       case 'microsleep':
         return <AlertCircle size={24} className="text-red-400" />
       case 'searching':
@@ -63,11 +75,13 @@ export default function LeftPanel({
       case 'awake':
         return 'Awake & Focused'
       case 'drowsy':
-        return 'Drowsiness Warning'
+        return 'Mild Drowsiness (Level 1)'
+      case 'high-drowsiness':
+        return 'High Drowsiness Alert (Level 2)'
       case 'microsleep':
-        return 'Microsleep Alert'
+        return '🚨 Microsleep Alert (Level 3)'
       case 'searching':
-        return 'Aligning Eye Mesh'
+        return 'Aligning 3D Facial Mesh'
       case 'no-face':
         return 'No Face Detected'
       default:
@@ -78,17 +92,19 @@ export default function LeftPanel({
   const getStatusSubtext = () => {
     switch (status) {
       case 'awake':
-        return 'Mesh locked. Normal blink rate and eye openness.'
+        return 'Eye, head pose, and mouth metrics normal. Driver attentive.'
       case 'drowsy':
-        return 'Prolonged eye closure detected across consecutive frames.'
+        return 'Early fatigue signals detected (slow blinks or yawning).'
+      case 'high-drowsiness':
+        return 'Combined fatigue: prolonged closure + head dropping forward.'
       case 'microsleep':
-        return 'Continuous eye closure > 1s confirmed! Alarm active.'
+        return 'Continuous eye closure > 1.0s confirmed! Audio alarm active.'
       case 'searching':
-        return 'Locking eye landmarks before activating measurements...'
+        return 'Locking 478 landmarks before computing fatigue score...'
       case 'no-face':
         return 'Please position your face directly in the camera view.'
       default:
-        return 'Start detection to begin real-time monitoring.'
+        return 'Start detection to begin real-time multimodal monitoring.'
     }
   }
 
@@ -104,9 +120,26 @@ export default function LeftPanel({
             autoPlay
             muted
             className={`w-full h-full object-cover -scale-x-100 transition-opacity duration-300 ${
-              cameraActive ? 'opacity-100' : 'opacity-0 hidden'
+              cameraActive && !showOpenCvFeed ? 'opacity-100 block' : 'opacity-0 hidden'
             }`}
           />
+
+          {/* OpenCV Preprocessed Canvas Preview (mirrored) */}
+          {cameraActive && showOpenCvFeed && preprocessedCanvasRef?.current && (
+            <canvas
+              ref={(canvas) => {
+                if (canvas && preprocessedCanvasRef.current) {
+                  const ctx = canvas.getContext('2d')
+                  if (ctx) {
+                    canvas.width = preprocessedCanvasRef.current.width || 640
+                    canvas.height = preprocessedCanvasRef.current.height || 480
+                    ctx.drawImage(preprocessedCanvasRef.current, 0, 0)
+                  }
+                }
+              }}
+              className="w-full h-full object-cover -scale-x-100 block"
+            />
+          )}
 
           {/* AI Mesh Canvas Overlay (mirrored to match video) */}
           <canvas
@@ -119,11 +152,11 @@ export default function LeftPanel({
           />
 
           {/* Camera Loading Overlay */}
-          {isModelLoading && (
+          {!cameraActive && isModelLoading && (
             <div className="absolute inset-0 flex flex-col items-center justify-center bg-card/90 backdrop-blur-xs p-4 text-center z-10">
               <Loader2 size={36} className="animate-spin text-primary mb-3" />
-              <p className="text-sm font-medium text-foreground">Starting Camera & AI Model...</p>
-              <p className="text-xs text-muted-foreground mt-1">Processing time is not counted as microsleep</p>
+              <p className="text-sm font-medium text-foreground">Starting Camera & Vision AI...</p>
+              <p className="text-xs text-muted-foreground mt-1">Connecting camera stream</p>
             </div>
           )}
 
@@ -144,23 +177,50 @@ export default function LeftPanel({
               </div>
               <p className="text-sm font-medium text-foreground">Webcam Offline</p>
               <p className="text-xs text-muted-foreground mt-1 max-w-[200px] mx-auto">
-                Click <span className="font-semibold text-foreground">"Start Detection"</span> to launch real camera feed
+                Click <span className="font-semibold text-foreground">"Start Detection"</span> to launch computer vision feed
               </p>
             </div>
           )}
 
-          {/* Live Indicator Badge */}
+          {/* Live Indicator Badges */}
           {cameraActive && (
-            <div className="absolute top-2 left-2 flex items-center gap-2 bg-black/70 backdrop-blur-md px-2.5 py-1 rounded-full text-[11px] font-medium text-white border border-white/10 z-10">
+            <div className="absolute top-2 left-2 flex items-center gap-1.5 bg-black/75 backdrop-blur-md px-2.5 py-1 rounded-full text-[11px] font-medium text-white border border-white/10 z-10">
               <span className="w-2 h-2 rounded-full bg-red-500 animate-ping" />
-              <span>LIVE CAM</span>
+              <span>LIVE</span>
               {isMeshLocked ? (
-                <span className="text-green-400 ml-1">● Mesh Locked</span>
+                <span className="text-green-400 ml-1">● Locked</span>
               ) : isFaceDetected ? (
-                <span className="text-yellow-400 ml-1">○ Locking Mesh...</span>
+                <span className="text-yellow-400 ml-1">○ Locking...</span>
               ) : (
-                <span className="text-amber-400 ml-1">○ Searching Face</span>
+                <span className="text-amber-400 ml-1">○ No Face</span>
               )}
+            </div>
+          )}
+
+          {/* OpenCV Feed Switcher Button */}
+          {cameraActive && (
+            <button
+              onClick={() => setShowOpenCvFeed(!showOpenCvFeed)}
+              className="absolute top-2 right-2 flex items-center gap-1 bg-black/75 hover:bg-black/90 backdrop-blur-md px-2.5 py-1 rounded-full text-[10px] font-medium text-white border border-white/10 z-10 transition-colors"
+              title="Toggle between raw camera feed and OpenCV CLAHE contrast enhanced feed"
+            >
+              <Layers size={12} className={showOpenCvFeed ? 'text-emerald-400' : 'text-muted-foreground'} />
+              <span>{showOpenCvFeed ? 'OpenCV View' : 'Raw View'}</span>
+            </button>
+          )}
+
+          {/* Feature Micro-Badges at Bottom */}
+          {cameraActive && isMeshLocked && (
+            <div className="absolute bottom-2 left-2 right-2 flex items-center justify-between text-[10px] text-white bg-black/60 backdrop-blur-sm px-2.5 py-0.5 rounded-lg border border-white/5 z-10">
+              <span className={metrics?.headPose.isHeadDropping ? 'text-red-400 font-bold' : 'text-neutral-300'}>
+                Head: {metrics?.headPose.isHeadDropping ? 'DROPPING' : 'OK'}
+              </span>
+              <span className={metrics?.yawn.isYawning ? 'text-amber-400 font-bold' : 'text-neutral-300'}>
+                Mouth: {metrics?.yawn.isYawning ? 'YAWNING' : 'REST'}
+              </span>
+              <span className="text-emerald-400">
+                CLAHE: ON
+              </span>
             </div>
           )}
         </div>
@@ -182,7 +242,7 @@ export default function LeftPanel({
         <div className="px-4 py-3 border-b border-border flex items-center justify-between">
           <h3 className="font-semibold text-foreground flex items-center gap-2 text-sm">
             <AlertCircle size={16} className="text-primary" />
-            Alerts Log
+            Alerts & Event Log
           </h3>
           <span className="text-xs text-muted-foreground">{alerts.length} events</span>
         </div>

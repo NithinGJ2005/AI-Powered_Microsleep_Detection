@@ -7,30 +7,33 @@ import CenterPanel from '@/components/center-panel'
 import RightPanel from '@/components/right-panel'
 import { Toast } from '@/components/toast'
 import { SettingsModal } from '@/components/settings-modal'
-import { useFaceMesh } from '@/hooks/useFaceMesh'
-import { playTestSound, playDrowsyAlert, startMicrosleepAlarm, stopMicrosleepAlarm } from '@/lib/audio'
+import { useDrowsinessDetection } from '@/hooks/useDrowsinessDetection'
+import { playTestSound, playMildDrowsyAlert, playDrowsyAlert, startMicrosleepAlarm, stopMicrosleepAlarm } from '@/lib/audio'
+import { DrowsinessMetrics } from '@/lib/types'
 
 export default function Dashboard() {
   const [isDetecting, setIsDetecting] = useState(false)
   const [status, setStatus] = useState('awake')
   const [earValue, setEarValue] = useState(0.35)
   const [earHistory, setEarHistory] = useState<number[]>(Array(60).fill(0.35))
+  const [scoreHistory, setScoreHistory] = useState<number[]>(Array(60).fill(0))
   const [alerts, setAlerts] = useState<Array<{ id: string; message: string; time: string }>>([
-    { id: '1', message: 'System initialized - Real AI ready', time: '00:00:00' }
+    { id: '1', message: 'System initialized - OpenCV.js + MediaPipe 478 ready', time: '00:00:00' }
   ])
+
+  // Configurable thresholds
   const [threshold, setThreshold] = useState(0.24)
   const [sensitivity, setSensitivity] = useState(0.7)
   const [alertVolume, setAlertVolume] = useState(0.8)
+  const [headDropThreshold, setHeadDropThreshold] = useState(-16)
+  const [marThreshold, setMarThreshold] = useState(0.58)
+  const [openCvEnabled, setOpenCvEnabled] = useState(true)
+
   const [toast, setToast] = useState<{ message: string; type: 'success' | 'warning' | 'error' } | null>(null)
   const [showSettings, setShowSettings] = useState(false)
 
-  // Track consecutive closed frames (immune to computer/processing lag!)
-  const consecutiveClosedFramesRef = useRef<number>(0)
-  const lastDrowsySoundRef = useRef<number>(0)
   const statusRef = useRef(status)
   statusRef.current = status
-  const thresholdRef = useRef(threshold)
-  thresholdRef.current = threshold
   const alertVolumeRef = useRef(alertVolume)
   alertVolumeRef.current = alertVolume
 
@@ -44,61 +47,58 @@ export default function Dashboard() {
     setAlerts(prev => [{ id: Date.now().toString(), message, time: now }, ...prev].slice(0, 15))
   }, [])
 
-  // Process live EAR updates from computer vision
-  // ONLY measures when eye mesh is verified and locked around the eyes
-  const handleEarUpdate = useCallback((newEar: number, isLocked: boolean) => {
-    // 1. If eye mesh is not yet locked, do NOT plot to graph and do NOT count as microsleep
-    if (!isLocked) {
-      consecutiveClosedFramesRef.current = 0
-      if (statusRef.current === 'microsleep' || statusRef.current === 'drowsy') {
+  // Handle incoming real-time multimodal metrics from Computer Vision pipeline
+  const handleMetricsUpdate = useCallback((m: DrowsinessMetrics) => {
+    // 1. Mesh loss handling: if face lost or mesh calibrating
+    if (!m.isMeshLocked) {
+      if (statusRef.current === 'microsleep' || statusRef.current === 'drowsy' || statusRef.current === 'high-drowsiness') {
         stopMicrosleepAlarm()
       }
-      if (statusRef.current !== 'searching') {
-        setStatus('searching')
+      const newStatus = m.isFaceDetected ? 'searching' : 'no-face'
+      if (statusRef.current !== newStatus) {
+        setStatus(newStatus)
       }
       return
     }
 
-    // 2. Eye mesh is confirmed locked on the eyes!
-    // Now and ONLY now: update live value and add to trend graph
-    setEarValue(newEar)
-    setEarHistory(prev => [...prev.slice(1), newEar])
+    // 2. Mesh locked: update live metrics and trend series
+    setEarValue(m.ear.ear)
+    setEarHistory(prev => [...prev.slice(1), m.ear.ear])
+    setScoreHistory(prev => [...prev.slice(1), m.drowsinessScore])
 
-    const currentThreshold = thresholdRef.current
+    // 3. Audio & State Dispatch
+    const nextState = m.state
 
-    if (newEar < currentThreshold) {
-      consecutiveClosedFramesRef.current += 1
+    if (nextState !== statusRef.current) {
+      setStatus(nextState)
 
-      // Immune to processing delays: requires actual consecutive video frames of closed eyes
-      // ~22-25 frames at 25-30 FPS = ~1 second continuous closure
-      if (consecutiveClosedFramesRef.current >= 22) {
-        if (statusRef.current !== 'microsleep') {
-          setStatus('microsleep')
-          showToast('⚠️ Microsleep Detected! Eyes closed > 1s', 'error')
-          addAlert('🚨 Microsleep detected! Immediate alert sounded.')
-          startMicrosleepAlarm(alertVolumeRef.current)
-        }
-      } 
-      // ~8-12 frames = ~400ms closure -> Drowsiness warning
-      else if (consecutiveClosedFramesRef.current >= 8) {
-        if (statusRef.current !== 'drowsy' && statusRef.current !== 'microsleep') {
-          setStatus('drowsy')
-          showToast('Drowsiness Warning - Prolonged eye closure', 'warning')
-          addAlert('Drowsiness warning: eyes droopy')
-          const now = Date.now()
-          if (now - lastDrowsySoundRef.current > 3000) {
-            playDrowsyAlert(alertVolumeRef.current)
-            lastDrowsySoundRef.current = now
-          }
-        }
+      if (nextState === 'microsleep') {
+        showToast('⚠️ Microsleep Detected! Eyes closed > 1s', 'error')
+        addAlert('🚨 Microsleep detected! Immediate emergency alarm sounded.')
+        startMicrosleepAlarm(alertVolumeRef.current)
+      } else if (nextState === 'high-drowsiness') {
+        stopMicrosleepAlarm()
+        showToast('High Drowsiness Warning: Multi-Signal Fatigue', 'warning')
+        addAlert('High drowsiness: prolonged closure + head dropping')
+        playDrowsyAlert(alertVolumeRef.current)
+      } else if (nextState === 'drowsy') {
+        stopMicrosleepAlarm()
+        showToast('Drowsiness Warning: Early fatigue detected', 'warning')
+        addAlert('Drowsiness warning: slow blinks or yawning')
+        playMildDrowsyAlert(alertVolumeRef.current)
+      } else if (nextState === 'awake') {
+        stopMicrosleepAlarm()
       }
     } else {
-      // Eyes are open and confirmed tracked
-      consecutiveClosedFramesRef.current = 0
-
-      if (statusRef.current === 'microsleep' || statusRef.current === 'drowsy' || statusRef.current === 'searching' || statusRef.current === 'no-face') {
+      // While in persistent state, handle continuous audio
+      if (nextState === 'microsleep') {
+        startMicrosleepAlarm(alertVolumeRef.current)
+      } else if (nextState === 'high-drowsiness') {
+        playDrowsyAlert(alertVolumeRef.current)
+      } else if (nextState === 'drowsy') {
+        playMildDrowsyAlert(alertVolumeRef.current)
+      } else {
         stopMicrosleepAlarm()
-        setStatus('awake')
       }
     }
   }, [showToast, addAlert])
@@ -106,24 +106,31 @@ export default function Dashboard() {
   const {
     videoRef,
     canvasRef,
+    preprocessedCanvasRef,
+    metrics,
     isModelLoading,
+    isOpenCvLoading,
     cameraActive,
     cameraError,
-    isFaceDetected,
-    isMeshLocked,
     startDetection,
     stopDetection
-  } = useFaceMesh({
-    onEarUpdate: handleEarUpdate,
-    status
+  } = useDrowsinessDetection({
+    config: {
+      earThreshold: threshold,
+      headDropPitchThreshold: headDropThreshold,
+      marThreshold: marThreshold
+    },
+    openCvConfig: {
+      enabled: openCvEnabled
+    },
+    onMetricsUpdate: handleMetricsUpdate
   })
 
-  // Start / Stop handler
+  // Start / Stop Handler
   const handleStartStop = async () => {
     if (isDetecting) {
       stopDetection()
       stopMicrosleepAlarm()
-      consecutiveClosedFramesRef.current = 0
       setIsDetecting(false)
       setStatus('awake')
       showToast('Camera stopped and monitoring deactivated', 'success')
@@ -131,23 +138,23 @@ export default function Dashboard() {
     } else {
       setIsDetecting(true)
       setStatus('searching')
-      showToast('Starting camera & loading MediaPipe AI...', 'success')
+      showToast('Starting OpenCV.js & MediaPipe AI...', 'success')
       await startDetection()
       addAlert('Live webcam monitoring started')
     }
   }
 
-  // Test alert button handler
+  // Test Alert Button Handler
   const handleTestAlert = () => {
     playTestSound(alertVolume)
-    showToast('🔔 Audio & Visual Alert Test', 'warning')
+    showToast('🔔 Audio & Visual Alert Test (Multi-Tier)', 'warning')
     addAlert('Manual alert sound test triggered')
   }
 
-  // Set actual client local time after hydration and cleanup on unmount
+  // Initialize client time
   useEffect(() => {
     setAlerts([
-      { id: '1', message: 'System initialized - Real AI ready', time: new Date().toLocaleTimeString() }
+      { id: '1', message: 'System initialized - OpenCV.js + MediaPipe 478 ready', time: new Date().toLocaleTimeString() }
     ])
     return () => {
       stopMicrosleepAlarm()
@@ -160,34 +167,38 @@ export default function Dashboard() {
       
       <main className="p-4 md:p-6">
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 md:gap-6">
-          {/* Left Panel - Live Webcam Feed & Status */}
+          {/* Left Panel - Live Webcam Feed, OpenCV CLAHE Toggle & Status */}
           <div className="lg:col-span-3">
             <LeftPanel 
               status={status}
               alerts={alerts}
               videoRef={videoRef}
               canvasRef={canvasRef}
+              preprocessedCanvasRef={preprocessedCanvasRef}
               cameraActive={cameraActive}
               isModelLoading={isModelLoading}
               cameraError={cameraError}
-              isFaceDetected={isFaceDetected}
-              isMeshLocked={isMeshLocked}
+              isFaceDetected={metrics.isFaceDetected}
+              isMeshLocked={metrics.isMeshLocked}
+              metrics={metrics}
             />
           </div>
 
-          {/* Center Panel - Real-time EAR Metric & Trend Chart */}
+          {/* Center Panel - Drowsiness Score Gauge, Dual Trend Chart & CV Signals */}
           <div className="lg:col-span-6">
             <CenterPanel
               earValue={earValue}
               earHistory={earHistory}
               threshold={threshold}
               isDetecting={isDetecting && cameraActive}
-              isMeshLocked={isMeshLocked}
+              isMeshLocked={metrics.isMeshLocked}
               isModelLoading={isModelLoading}
+              metrics={metrics}
+              scoreHistory={scoreHistory}
             />
           </div>
 
-          {/* Right Panel - Sensitivity, Volume & Controls */}
+          {/* Right Panel - Sensitivity, Volume & Advanced CV Tuning */}
           <div className="lg:col-span-3">
             <RightPanel
               isDetecting={isDetecting}
@@ -199,6 +210,12 @@ export default function Dashboard() {
               onAlertVolumeChange={setAlertVolume}
               onStartStop={handleStartStop}
               onTestAlert={handleTestAlert}
+              headDropThreshold={headDropThreshold}
+              onHeadDropThresholdChange={setHeadDropThreshold}
+              marThreshold={marThreshold}
+              onMarThresholdChange={setMarThreshold}
+              openCvEnabled={openCvEnabled}
+              onOpenCvToggle={setOpenCvEnabled}
             />
           </div>
         </div>
