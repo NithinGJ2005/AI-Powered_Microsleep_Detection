@@ -1,21 +1,45 @@
 'use client'
 
 import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, ReferenceLine } from 'recharts'
-import { Activity } from 'lucide-react'
+import { Activity, Eye, ScanFace } from 'lucide-react'
 
 interface CenterPanelProps {
   earValue: number
   earHistory: number[]
   threshold: number
   isDetecting: boolean
+  isMeshLocked?: boolean
+  isModelLoading?: boolean
 }
 
-export default function CenterPanel({ earValue, earHistory, threshold, isDetecting }: CenterPanelProps) {
+export default function CenterPanel({
+  earValue,
+  earHistory,
+  threshold,
+  isDetecting,
+  isMeshLocked = false,
+  isModelLoading = false
+}: CenterPanelProps) {
   // Prepare data for chart
   const chartData = earHistory.map((value, index) => ({
     time: index,
     ear: parseFloat(value.toFixed(3))
   }))
+
+  const getStatusBadge = () => {
+    if (!isDetecting) {
+      return { text: 'Offline', color: 'bg-muted text-muted-foreground' }
+    }
+    if (isModelLoading) {
+      return { text: 'Loading AI Model...', color: 'bg-blue-500/20 text-blue-400 animate-pulse' }
+    }
+    if (!isMeshLocked) {
+      return { text: 'Detecting Eyes...', color: 'bg-yellow-500/20 text-yellow-400' }
+    }
+    return { text: '● Eye Mesh Locked (Measuring)', color: 'bg-green-500/20 text-green-400' }
+  }
+
+  const badge = getStatusBadge()
 
   return (
     <div className="space-y-4">
@@ -26,17 +50,21 @@ export default function CenterPanel({ earValue, earHistory, threshold, isDetecti
             <Activity size={20} className="text-accent" />
             Eye Aspect Ratio (EAR)
           </h2>
-          <div className={`text-sm px-3 py-1 rounded-full ${isDetecting ? 'bg-green-500/20 text-green-400' : 'bg-muted text-muted-foreground'}`}>
-            {isDetecting ? 'Live' : 'Offline'}
+          <div className={`text-xs font-medium px-3 py-1 rounded-full ${badge.color}`}>
+            {badge.text}
           </div>
         </div>
 
         <div className="flex items-end gap-6">
           <div>
             <div className="text-5xl font-bold text-accent mb-2">
-              {earValue.toFixed(3)}
+              {isDetecting && !isMeshLocked
+                ? '--'
+                : earValue.toFixed(3)}
             </div>
-            <p className="text-sm text-muted-foreground">Current Value</p>
+            <p className="text-sm text-muted-foreground">
+              {isDetecting && !isMeshLocked ? 'Waiting for eye lock' : 'Current Value'}
+            </p>
           </div>
 
           <div className="flex-1 flex gap-4">
@@ -57,9 +85,39 @@ export default function CenterPanel({ earValue, earHistory, threshold, isDetecti
       </div>
 
       {/* EAR Graph */}
-      <div className="card-shadow rounded-xl bg-card border border-border p-6">
-        <h3 className="font-semibold text-foreground mb-4">Real-time Trend</h3>
-        <div className="w-full h-64">
+      <div className="card-shadow rounded-xl bg-card border border-border p-6 relative">
+        <div className="flex items-center justify-between mb-4">
+          <h3 className="font-semibold text-foreground">Real-time Trend</h3>
+          {isDetecting && isMeshLocked && (
+            <span className="text-xs text-green-400 font-medium flex items-center gap-1.5">
+              <span className="w-2 h-2 rounded-full bg-green-500 animate-ping" />
+              Live Measuring
+            </span>
+          )}
+        </div>
+
+        <div className="w-full h-64 relative">
+          {/* Informational overlay when eyes are not locked */}
+          {isDetecting && !isMeshLocked && (
+            <div className="absolute inset-0 z-10 flex flex-col items-center justify-center bg-card/85 backdrop-blur-xs rounded-lg text-center p-4">
+              {isModelLoading ? (
+                <>
+                  <ScanFace size={32} className="text-primary mb-2 animate-bounce" />
+                  <p className="text-sm font-medium text-foreground">Initializing Vision AI</p>
+                  <p className="text-xs text-muted-foreground mt-1">Processing time is not counted as microsleep</p>
+                </>
+              ) : (
+                <>
+                  <Eye size={32} className="text-yellow-400 mb-2" />
+                  <p className="text-sm font-medium text-foreground">Align Face in Camera</p>
+                  <p className="text-xs text-muted-foreground mt-1 max-w-xs">
+                    Graph and fatigue metrics measure only after eye mesh is detected
+                  </p>
+                </>
+              )}
+            </div>
+          )}
+
           <ResponsiveContainer width="100%" height="100%">
             <LineChart data={chartData}>
               <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.1)" />
