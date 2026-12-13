@@ -1,30 +1,43 @@
-# Microsleep Detection Dashboard
+# AI-Powered Microsleep Detection Dashboard
 
-*Automatically synced with your [v0.app](https://v0.app) deployments*
-
-[![Deployed on Vercel](https://img.shields.io/badge/Deployed%20on-Vercel-black?style=for-the-badge&logo=vercel)](https://vercel.com/jayanthb777-6493s-projects/v0-microsleep-detection-dashboard)
-[![Built with v0](https://img.shields.io/badge/Built%20with-v0.app-black?style=for-the-badge)](https://v0.app/chat/p9dEfcYu2bI)
+[![Deployed on Vercel](https://img.shields.io/badge/Deployed%20on-Vercel-black?style=for-the-badge&logo=vercel)](https://ai-powered-microsleep-detection-t1t.vercel.app/)
+[![Built with Next.js](https://img.shields.io/badge/Built%20with-Next.js-black?style=for-the-badge&logo=next.js)](https://nextjs.org/)
 
 ## Overview
 
-This repository will stay in sync with your deployed chats on [v0.app](https://v0.app).
-Any changes you make to your deployed app will be automatically pushed to this repository from [v0.app](https://v0.app).
+An AI-powered real-time microsleep detection dashboard built with Next.js and React. The system monitors driver alertness and provides live alerts, session analytics, and detection metrics to prevent fatigue-related accidents.
 
-## Deployment
-
-Your project is live at:
+## Live Demo
 
 **[https://ai-powered-microsleep-detection-t1t.vercel.app/](https://ai-powered-microsleep-detection-t1t.vercel.app/)**
 
-## Build your app
+## Features
 
-Continue building your app on:
+- Real-time video feed monitoring
+- Microsleep event detection & alerts
+- Session analytics and charts
+- Configurable detection sensitivity settings
+- Dark mode support
 
-**[https://v0.app/chat/p9dEfcYu2bI](https://v0.app/chat/p9dEfcYu2bI)**
+## Tech Stack
 
-## How It Works
+- **Framework**: Next.js 16.2.10
+- **UI**: React 19, Tailwind CSS, shadcn/ui
+- **Charts**: Recharts
+- **Deployment**: Vercel
 
-1. Create and modify your project using [v0.app](https://v0.app)
-2. Deploy your chats from the v0 interface
-3. Changes are automatically pushed to this repository
-4. Vercel deploys the latest version from this repository
+**[https://ai-powered-microsleep-detection-t1t.vercel.app/](https://ai-powered-microsleep-detection-t1t.vercel.app/)**
+
+```bash
+# Install dependencies
+npm install --legacy-peer-deps
+
+# Run development server
+npm run dev
+```
+
+Open [http://localhost:3000](http://localhost:3000) in your browser.
+
+## Repository
+
+**[https://github.com/NithinGJ2005/AI-Powered_Microsleep_Detection](https://github.com/NithinGJ2005/AI-Powered_Microsleep_Detection)**

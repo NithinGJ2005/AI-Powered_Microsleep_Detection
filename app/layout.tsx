@@ -19,6 +19,32 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="en">
+      <head>
+        <script
+          dangerouslySetInnerHTML={{
+            __html: `
+              (function() {
+                var origError = console.error;
+                console.error = function() {
+                  var msg = arguments[0];
+                  if (typeof msg === 'string' && (
+                    msg.indexOf('INFO:') !== -1 ||
+                    msg.indexOf('TensorFlow Lite') !== -1 ||
+                    msg.indexOf('XNNPACK') !== -1 ||
+                    msg.indexOf('gl_context') !== -1 ||
+                    msg.indexOf('OpenGL') !== -1 ||
+                    msg.indexOf('face_landmarker') !== -1
+                  )) {
+                    console.info.apply(console, arguments);
+                    return;
+                  }
+                  origError.apply(console, arguments);
+                };
+              })();
+            `
+          }}
+        />
+      </head>
       <body className={`font-sans antialiased`}>
         {children}
         <Analytics />
