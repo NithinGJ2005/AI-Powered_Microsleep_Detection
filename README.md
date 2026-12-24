@@ -2,6 +2,7 @@
 
 [![Deployed on Vercel](https://img.shields.io/badge/Deployed%20on-Vercel-black?style=for-the-badge&logo=vercel)](https://ai-powered-microsleep-detection-t1t.vercel.app/)
 [![Built with Next.js](https://img.shields.io/badge/Built%20with-Next.js-black?style=for-the-badge&logo=next.js)](https://nextjs.org/)
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg?style=for-the-badge)](LICENSE)
 
 ## Overview
 
@@ -120,6 +121,7 @@ Additional tracking states: `no-face` (no face detected in frame) and `searching
 ├── styles/
 │   └── globals.css              # Alternate stylesheet (app/globals.css is the active entry)
 ├── components.json              # shadcn/ui configuration
+├── LICENSE                      # MIT License
 ├── next.config.mjs              # Next.js configuration
 ├── postcss.config.mjs           # PostCSS / Tailwind configuration
 ├── tsconfig.json                # TypeScript configuration
@@ -170,4 +172,4 @@ Webcam frames are processed strictly inside your browser. No video frames or fac
 
 ## License
 
-No license file is currently included in this repository. Add a `LICENSE` file if you plan to distribute or accept external contributions.
+This project is licensed under the MIT License. See the [LICENSE](LICENSE) file for details.
